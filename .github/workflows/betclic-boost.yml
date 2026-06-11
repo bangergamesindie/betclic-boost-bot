@@ -45,6 +45,14 @@ jobs:
           # BETCLIC_MARGIN: "0.07"
         run: npx tsx betclic-boost-bot-playwright.ts
 
+      - name: Upload debug screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-screenshot
+          path: debug.png
+          if-no-files-found: ignore
+
       - name: Persist seen.json
         if: always()
         run: |

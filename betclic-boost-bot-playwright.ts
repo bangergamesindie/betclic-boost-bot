@@ -211,11 +211,34 @@ async function notify(b: Boost): Promise<void> {
   await sendTelegram(buildMessage(b));
 }
 
+async function diagnose(page: Page): Promise<void> {
+  try {
+    const title = await page.title();
+    const url = page.url();
+    const bodyText = (await page.evaluate(() => document.body?.innerText ?? ""))
+      .slice(0, 400)
+      .replace(/\s+/g, " ");
+    console.log(`[diag] title="${title}"`);
+    console.log(`[diag] url=${url}`);
+    console.log(`[diag] body(0..400)="${bodyText}"`);
+    const blocked = /datadome|captcha|robot|verify you are human|access denied|blocked/i.test(
+      title + " " + bodyText,
+    );
+    console.log(`[diag] blocage anti-bot probable: ${blocked ? "OUI 🔴" : "non détecté"}`);
+    // Capture d'écran récupérable en artifact GitHub Actions
+    await page.screenshot({ path: join(__dirname, "debug.png"), fullPage: true });
+    console.log("[diag] capture écrite dans debug.png");
+  } catch (e) {
+    console.error("[diag] échec diagnostic:", e);
+  }
+}
+
 async function tick(page: Page): Promise<void> {
   try {
     await page.goto(CONFIG.url, { waitUntil: "domcontentloaded", timeout: 30_000 });
     const boosts = await extractBoosts(page);
     console.log(`[tick] ${boosts.length} carte(s) boostée(s) trouvée(s)`);
+    if (boosts.length === 0) await diagnose(page);
     for (const b of boosts) {
       if (isNew(b)) {
         await notify(b);
