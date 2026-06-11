@@ -1,0 +1,59 @@
+name: Betclic Boost Bot
+
+on:
+  schedule:
+    # Toutes les 15 minutes. Note : GitHub peut retarder/sauter des exécutions
+    # en cas de forte charge. Le minimum autorisé est 5 min ("*/5").
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {} # permet de lancer manuellement depuis l'onglet Actions
+
+# Nécessaire pour committer seen.json (la mémoire anti-doublon) dans le repo.
+permissions:
+  contents: write
+
+# Évite que deux exécutions tournent en même temps (sinon conflit sur seen.json).
+concurrency:
+  group: betclic-boost
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run bot (single tick)
+        env:
+          RUN_ONCE: "1"
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optionnel : décommente/ajuste si besoin
+          # BETCLIC_MARGIN: "0.07"
+        run: npx tsx betclic-boost-bot-playwright.ts
+
+      - name: Persist seen.json
+        if: always()
+        run: |
+          if [[ -n "$(git status --porcelain seen.json)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add seen.json
+            git commit -m "chore: update seen.json [skip ci]"
+            git push
+          else
+            echo "Aucun changement dans seen.json"
+          fi

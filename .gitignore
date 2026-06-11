@@ -1,0 +1,5 @@
+node_modules/
+*.log
+.DS_Store
+# seen.json est volontairement suivi : il garde la mémoire des cotes déjà alertées
+# entre deux exécutions du cron GitHub Actions.
